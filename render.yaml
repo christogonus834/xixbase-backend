@@ -1,0 +1,36 @@
+# Render Blueprint — New + > Blueprint, point it at this repo.
+services:
+  - type: web
+    name: xix-base-api
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: STORE
+        value: supabase
+      - key: TRUST_PROXY
+        value: "2"
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: SITE_URL            # your Vercel URL, e.g. https://www.xixbase.com
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: BREVO_SENDER_EMAIL
+        sync: false
+      - key: BREVO_SENDER_NAME
+        value: XIX BASE
+      - key: NOTIFY_EMAILS
+        sync: false
+      - key: ADMIN_EMAIL        # only needed for the one-time seed (Render Shell: npm run seed)
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
