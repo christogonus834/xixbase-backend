@@ -13,16 +13,18 @@ const ctx = { window: {} }; vm.createContext(ctx);
 ['data.js', 'images.js'].forEach((f) => vm.runInContext(fs.readFileSync(path.join(JS, f), 'utf8'), ctx, { filename: f }));
 const W = ctx.window;
 
-(async () => {
+async function run() {
   const store = getStore();
   console.log('Store:', store.kind);
-  if (!(await store.ping())) { console.error('Cannot reach the database. Check SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY and that supabase/schema.sql has been run.'); process.exit(1); }
+  if (!(await store.ping())) throw new Error('Cannot reach the database. Check SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY and that supabase/schema.sql has been run.');
 
   // --- first admin ---
   const email = (process.env.ADMIN_EMAIL || '').trim().toLowerCase(); const pw = process.env.ADMIN_PASSWORD || '';
   if (email && pw) {
-    if (pw.length < 12) { console.error('ADMIN_PASSWORD must be at least 12 characters.'); process.exit(1); }
-    if (await store.findOne('admin_users', [['email', 'eq', email]])) console.log('Admin already exists:', email);
+    if (pw.length < 12) throw new Error('ADMIN_PASSWORD must be at least 12 characters.');
+    const existing = await store.findOne('admin_users', [['email', 'eq', email]]);
+    if (existing && process.env.ADMIN_RESET_PASSWORD === 'true') { await store.update('admin_users', existing.id, { password_hash: await hashPassword(pw), is_active: true, failed_attempts: 0, locked_until: null }); console.log('Admin password RESET and account unlocked:', email, '(remove ADMIN_RESET_PASSWORD now)'); }
+    else if (existing) console.log('Admin already exists:', email, '(set ADMIN_RESET_PASSWORD=true to reset its password)');
     else { await store.insert('admin_users', { email, password_hash: await hashPassword(pw), display_name: process.env.ADMIN_NAME || 'Site Admin', role: 'super_admin', is_active: true, can_export: true, failed_attempts: 0 }); console.log('Created super admin:', email); }
   } else console.log('Skipping admin creation (set ADMIN_EMAIL and ADMIN_PASSWORD in .env to create one).');
 
@@ -42,4 +44,7 @@ const W = ctx.window;
     console.log('site settings created — add your verified contact details in Admin > Settings');
   }
   console.log('Done.');
-})().catch((e) => { console.error('Seed failed:', e.message); process.exit(1); });
+}
+
+module.exports = { run };
+if (require.main === module) run().catch((e) => { console.error('Seed failed:', e.message); process.exit(1); });
